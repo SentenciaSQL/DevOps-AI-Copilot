@@ -79,3 +79,17 @@ The Angular dev server proxies `/api` to the backend (`proxy.conf.json`).
 - Security / RCA / Observability: `documentation/phase-6-7-8.md`
 
 - Automation / tenancy: `documentation/phase-9-10.md`
+
+
+## Troubleshooting
+
+### Frontend proxy: `getaddrinfo ENOTFOUND backend`
+The Angular container proxies `/api` to the `backend` Compose service. This error means the API container is not running/resolvable.
+
+```bash
+docker compose ps
+docker compose logs backend --tail=200
+docker compose up --build
+```
+
+Local `npm start` (outside Compose) uses `proxy.conf.json` → `http://localhost:8080`.

@@ -19,6 +19,11 @@ services:
     image: redis:8-alpine
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   backend:
     build:
@@ -36,11 +41,12 @@ services:
       DEVOPS_SECRETS_KEY: ${DEVOPS_SECRETS_KEY:-devops-ai-copilot-local-secret-key-32b}
     ports:
       - "8080:8080"
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   ai-service:
     build:
@@ -55,17 +61,25 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     ports:
       - "8090:8090"
+    restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend/angular-app
       dockerfile: Dockerfile
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: "8080"
+      PROXY_TARGET: http://backend:8080
     ports:
       - "4200:4200"
+    restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   prometheus:
     image: prom/prometheus:v3.2.1
@@ -75,7 +89,8 @@ services:
     ports:
       - "9090:9090"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   grafana:
     image: grafana/grafana:11.5.2
