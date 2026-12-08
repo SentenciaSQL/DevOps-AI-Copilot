@@ -5,7 +5,8 @@ Modern AI-powered DevOps platform.
 ## Current status
 
 - **Phase 1** complete: monorepo foundation, Spring Boot API, FastAPI AI service, Docker Compose.
-- **Phase 2** in progress on UI: polished Angular SaaS shell and feature screens with realistic simulated data.
+- **Phase 2** complete: polished Angular SaaS shell and feature screens with simulated operational data.
+- **Phase 3** in progress: MCP server management, discovery, execution, and history (GitHub / Jenkins / Kubernetes).
 
 ## Monorepo
 
@@ -24,6 +25,7 @@ docker compose up --build
 Services:
 - Frontend: `http://localhost:4200`
 - Backend API: `http://localhost:8080/api/v1/health`
+- MCP servers: `http://localhost:8080/api/v1/mcp/servers`
 - AI Service: `http://localhost:8090/health`
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
@@ -36,9 +38,11 @@ npm install
 npm start
 ```
 
-## Notes
+The Angular dev server proxies `/api` to the backend (`proxy.conf.json`).
 
-- Phase 2 UI uses realistic **simulated** operational data.
-- Real MCP integrations arrive in Phase 3.
-- Real LLM + streaming wiring arrives in Phase 4.
-- Backend owns authorization, persistence, and approvals.
+## MCP notes
+
+- Java owns MCP authorization, allowlisting, and execution history.
+- Until a real MCP endpoint is reachable, tools may appear as `REFERENCE_CATALOG` only.
+- Failed connection/discovery/execution responses are explicit failures, not fake successes.
+- Details: `documentation/phase-3-mcp.md`
