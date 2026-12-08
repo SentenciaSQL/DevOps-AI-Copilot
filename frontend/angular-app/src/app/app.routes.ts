@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/guards/auth.guard';
 import { OverviewPageComponent } from './features/overview/overview-page.component';
 import { AiCopilotPageComponent } from './features/ai-copilot/ai-copilot-page.component';
 import { InfrastructurePageComponent } from './features/infrastructure/infrastructure-page.component';
@@ -7,15 +8,19 @@ import { IncidentsPageComponent } from './features/incidents/incidents-page.comp
 import { IntegrationsPageComponent } from './features/integrations/integrations-page.component';
 import { ExecutionHistoryPageComponent } from './features/history/execution-history-page.component';
 import { SettingsPageComponent } from './features/settings/settings-page.component';
+import { LoginPageComponent } from './features/login/login-page.component';
+import { ObservabilityPageComponent } from './features/observability/observability-page.component';
 
 export const appRoutes: Routes = [
+  { path: 'login', component: LoginPageComponent },
   { path: '', redirectTo: 'overview', pathMatch: 'full' },
-  { path: 'overview', component: OverviewPageComponent },
-  { path: 'ai-copilot', component: AiCopilotPageComponent },
-  { path: 'infrastructure', component: InfrastructurePageComponent },
-  { path: 'pipelines', component: PipelinesPageComponent },
-  { path: 'incidents', component: IncidentsPageComponent },
-  { path: 'integrations', component: IntegrationsPageComponent },
-  { path: 'history', component: ExecutionHistoryPageComponent },
-  { path: 'settings', component: SettingsPageComponent },
+  { path: 'overview', component: OverviewPageComponent, canActivate: [authGuard] },
+  { path: 'ai-copilot', component: AiCopilotPageComponent, canActivate: [authGuard] },
+  { path: 'infrastructure', component: InfrastructurePageComponent, canActivate: [authGuard] },
+  { path: 'pipelines', component: PipelinesPageComponent, canActivate: [authGuard] },
+  { path: 'incidents', component: IncidentsPageComponent, canActivate: [authGuard] },
+  { path: 'integrations', component: IntegrationsPageComponent, canActivate: [authGuard] },
+  { path: 'history', component: ExecutionHistoryPageComponent, canActivate: [authGuard] },
+  { path: 'observability', component: ObservabilityPageComponent, canActivate: [authGuard] },
+  { path: 'settings', component: SettingsPageComponent, canActivate: [authGuard] },
 ];

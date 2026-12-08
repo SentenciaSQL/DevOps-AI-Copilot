@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { AuthService } from './auth.service';
 
 export interface AiExecutionResponse {
   id: string;
@@ -31,6 +32,7 @@ export interface StartAiExecutionRequest {
 @Injectable({ providedIn: 'root' })
 export class AiApiService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly baseUrl = '/api/v1/ai/executions';
 
   start(request: StartAiExecutionRequest): Observable<AiExecutionResponse> {
@@ -50,7 +52,9 @@ export class AiApiService {
    * Returns an unsubscribe function.
    */
   stream(executionId: string, onEvent: (event: Record<string, unknown>) => void): () => void {
-    const source = new EventSource(`${this.baseUrl}/${executionId}/stream`);
+    const token = this.auth.token();
+    const qs = token ? `?access_token=${encodeURIComponent(token)}` : '';
+    const source = new EventSource(`${this.baseUrl}/${executionId}/stream${qs}`);
 
     const handler = (evt: MessageEvent) => {
       try {

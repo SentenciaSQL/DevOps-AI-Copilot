@@ -4,6 +4,7 @@ import {
   AnalysisResponse,
   IntelligenceApiService,
 } from '../../core/services/intelligence-api.service';
+import { RcaApiService, RcaResponse } from '../../core/services/rca-api.service';
 import { WorkspaceStateService } from '../../core/state/workspace-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
@@ -57,7 +58,10 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               <app-status-badge [label]="incident.severity" [tone]="incident.severity" />
               <app-status-badge [label]="incident.status" [tone]="incident.status" />
               <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="investigate(incident)">
-                Investigate with AI
+                Heuristic investigate
+              </button>
+              <button class="btn" type="button" [disabled]="busy()" (click)="runRca(incident)">
+                Full RCA
               </button>
             </div>
           </div>
@@ -83,7 +87,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 
           @if (analysis(); as result) {
             <div class="analysis">
-              <h3 class="panel-title">Live investigation · {{ result.dataMode }}</h3>
+              <h3 class="panel-title">Heuristic investigation · {{ result.dataMode }}</h3>
               <p>{{ result.summary }}</p>
               <div class="section-label">Findings</div>
               <ul>
@@ -105,6 +109,34 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                   }
                 </ul>
               }
+            </div>
+          }
+          @if (rca(); as result) {
+            <div class="analysis">
+              <h3 class="panel-title">RCA · {{ result.dataMode }} · {{ result.status }}</h3>
+              <p>{{ result.rootCauseSummary }}</p>
+              <div class="section-label">Confirmed findings</div>
+              <ul>
+                @for (finding of result.confirmedFindings; track finding) {
+                  <li>{{ finding }}</li>
+                }
+              </ul>
+              <div class="section-label">AI hypotheses (unverified)</div>
+              <ul>
+                @for (item of result.hypotheses; track item) {
+                  <li>{{ item }}</li>
+                }
+              </ul>
+              <div class="section-label">Recommendations</div>
+              <ul>
+                @for (rec of result.recommendations; track rec) {
+                  <li>{{ rec }}</li>
+                }
+              </ul>
+              <p class="tiny muted">
+                Tokens {{ result.promptTokens || 0 }}/{{ result.completionTokens || 0 }}
+                · est. USD {{ result.estimatedCostUsd || 0 }}
+              </p>
             </div>
           }
           @if (errorMessage()) {
@@ -140,11 +172,13 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 export class IncidentsPageComponent {
   readonly data = inject(MockPlatformService);
   private readonly intelligence = inject(IntelligenceApiService);
+  private readonly rcaApi = inject(RcaApiService);
   private readonly workspace = inject(WorkspaceStateService);
 
   readonly selectedId = signal('i1');
   readonly busy = signal(false);
   readonly analysis = signal<AnalysisResponse | null>(null);
+  readonly rca = signal<RcaResponse | null>(null);
   readonly errorMessage = signal('');
 
   readonly selected = computed(() =>
@@ -173,6 +207,36 @@ export class IncidentsPageComponent {
           return;
         }
         this.analysis.set(result);
+      });
+  }
+
+  runRca(incident: {
+    title: string;
+    affectedService: string;
+    possibleRootCause: string;
+    aiSummary: string;
+  }) {
+    this.busy.set(true);
+    this.errorMessage.set('');
+    this.rcaApi
+      .investigate({
+        title: incident.title,
+        incidentSummary: `${incident.title}. ${incident.aiSummary}`,
+        affectedService: incident.affectedService,
+        environment: this.workspace.selectedEnvironment(),
+        logsEvidence: incident.possibleRootCause,
+        deploymentEvidence: 'Recent deploy suspected; attach changelog for stronger confirmation.',
+        metricsEvidence: 'Error rate elevated in mock incident context.',
+      })
+      .subscribe({
+        next: (result) => {
+          this.busy.set(false);
+          this.rca.set(result);
+        },
+        error: (err) => {
+          this.busy.set(false);
+          this.errorMessage.set(err?.error?.message || err?.message || 'RCA request failed');
+        },
       });
   }
 }

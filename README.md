@@ -9,6 +9,7 @@ Modern AI-powered DevOps platform.
 - **Phase 3** complete: MCP server management, discovery, execution, and history (GitHub / Jenkins / Kubernetes).
 - **Phase 4** complete: Java↔Python AI integration, provider routing, and SSE execution streaming.
 - **Phase 5** complete: DevOps intelligence analyzers and human approval workflows.
+- **Phases 6–8** complete: JWT/RBAC security, RCA/deployment intelligence, observability (Prometheus profile).
 
 ## Monorepo
 
@@ -24,9 +25,12 @@ Modern AI-powered DevOps platform.
 docker compose up --build
 ```
 
+Demo login: `admin@devops.local` / `Admin123!`
+
 Services:
 - Frontend: `http://localhost:4200`
 - Backend API: `http://localhost:8080/api/v1/health`
+- Prometheus (optional profile): `http://localhost:9090`
 - MCP servers: `http://localhost:8080/api/v1/mcp/servers`
 - AI Service: `http://localhost:8090/health`
 - PostgreSQL: `localhost:5432`
@@ -70,3 +74,5 @@ The Angular dev server proxies `/api` to the backend (`proxy.conf.json`).
 - Details: `documentation/phase-4-ai.md`
 
 - Intelligence notes: `documentation/phase-5-intelligence.md`
+
+- Security / RCA / Observability: `documentation/phase-6-7-8.md`

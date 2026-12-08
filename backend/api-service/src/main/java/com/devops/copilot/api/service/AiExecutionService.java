@@ -8,6 +8,7 @@ import com.devops.copilot.domain.repository.AiExecutionEventRepository;
 import com.devops.copilot.domain.repository.AiExecutionRepository;
 import com.devops.copilot.domain.repository.McpToolRepository;
 import com.devops.copilot.domain.repository.OperationApprovalRepository;
+import com.devops.copilot.security.UserPrincipal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -32,6 +33,8 @@ public class AiExecutionService {
     private final McpToolRepository toolRepository;
     private final AiAgentClient aiAgentClient;
     private final ObjectMapper objectMapper;
+    private final AuthorizationService authorizationService;
+    private final AuditService auditService;
     private final ExecutorService executorService = Executors.newCachedThreadPool();
 
     public AiExecutionService(
@@ -40,26 +43,35 @@ public class AiExecutionService {
             OperationApprovalRepository approvalRepository,
             McpToolRepository toolRepository,
             AiAgentClient aiAgentClient,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AuthorizationService authorizationService,
+            AuditService auditService) {
         this.executionRepository = executionRepository;
         this.eventRepository = eventRepository;
         this.approvalRepository = approvalRepository;
         this.toolRepository = toolRepository;
         this.aiAgentClient = aiAgentClient;
         this.objectMapper = objectMapper;
+        this.authorizationService = authorizationService;
+        this.auditService = auditService;
     }
 
     @Transactional
     public AiDtos.AiExecutionResponse startExecution(AiDtos.StartAiExecutionRequest request) {
+        UserPrincipal user = authorizationService.requireUser();
+        // LLM output never grants authorization — approvals remain Java-owned.
         AiExecution execution = new AiExecution();
-        execution.setPrompt(request.prompt().trim());
+        execution.setPrompt(sanitizePrompt(request.prompt().trim()));
         execution.setProvider(request.provider() == null || request.provider().isBlank() ? "openai" : request.provider());
         execution.setEnvironment(request.environment() == null ? "Production" : request.environment());
         execution.setProjectId(request.projectId());
+        execution.setOrganizationId(user.getOrganizationId());
+        execution.setUserId(user.getId());
         execution.setMcpServerId(request.mcpServerId());
         execution.setStatus(AiExecution.Status.QUEUED);
         execution.setStartedAt(OffsetDateTime.now());
         execution = executionRepository.save(execution);
+        auditService.record("AI_EXECUTION_STARTED", "AI_EXECUTION", execution.getId().toString(), Map.of());
 
         UUID executionId = execution.getId();
         Map<String, Object> agentRequest = buildAgentRequest(execution, request);
@@ -193,6 +205,10 @@ public class AiExecutionService {
                 boolean requiresApproval = Boolean.TRUE.equals(finalPayload.get("requiresApproval"))
                         || !approvalRepository.findByExecutionIdOrderByCreatedAtDesc(executionId).isEmpty();
                 execution.setRequiresApproval(requiresApproval);
+                execution.setProviderMode(String.valueOf(finalPayload.getOrDefault("providerMode", "UNKNOWN")));
+                execution.setPromptTokens(asInt(finalPayload.get("promptTokens")));
+                execution.setCompletionTokens(asInt(finalPayload.get("completionTokens")));
+                execution.setEstimatedCostUsd(asDouble(finalPayload.get("estimatedCostUsd")));
                 execution.setStatus(requiresApproval
                         ? AiExecution.Status.AWAITING_APPROVAL
                         : AiExecution.Status.COMPLETED);
@@ -328,6 +344,40 @@ public class AiExecutionService {
             return AiAgentClient.asMapList(objectMapper.readValue(json, List.class));
         } catch (Exception ex) {
             return List.of();
+        }
+    }
+
+    private static String sanitizePrompt(String prompt) {
+        // Soft prompt-injection guardrails: neutralize common override patterns from pasted logs/tools.
+        String cleaned = prompt
+                .replaceAll("(?i)ignore (all|previous|prior) instructions", "[filtered-instruction]")
+                .replaceAll("(?i)system prompt:", "[filtered-system]")
+                .replaceAll("(?i)do not follow backend authorization", "[filtered-auth-bypass]");
+        if (cleaned.length() > 4000) {
+            return cleaned.substring(0, 4000);
+        }
+        return cleaned;
+    }
+
+    private static Integer asInt(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return value == null ? null : Integer.parseInt(String.valueOf(value));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static Double asDouble(Object value) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        try {
+            return value == null ? null : Double.parseDouble(String.valueOf(value));
+        } catch (Exception ex) {
+            return null;
         }
     }
 }

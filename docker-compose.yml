@@ -9,6 +9,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devops -d devops_ai_copilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:8-alpine
@@ -22,15 +27,20 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/devops_ai_copilot
       SPRING_DATASOURCE_USERNAME: devops
+      SPRING_DATASOURCE_PASSWORD: devops
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
-      SPRING_DATASOURCE_PASSWORD: devops
       DEVOPS_AI_BASE_URL: http://ai-service:8090
+      DEVOPS_JWT_SECRET: ${DEVOPS_JWT_SECRET:-devops-ai-copilot-dev-secret-change-me-32bytes-min}
+      DEVOPS_INTERNAL_TOKEN: ${DEVOPS_INTERNAL_TOKEN:-dev-internal-token-change-me}
+      DEVOPS_SECRETS_KEY: ${DEVOPS_SECRETS_KEY:-devops-ai-copilot-local-secret-key-32b}
     ports:
       - "8080:8080"
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   ai-service:
     build:
@@ -39,6 +49,7 @@ services:
     environment:
       AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-openai}
       JAVA_BACKEND_URL: http://backend:8080
+      DEVOPS_INTERNAL_TOKEN: ${DEVOPS_INTERNAL_TOKEN:-dev-internal-token-change-me}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
@@ -55,6 +66,27 @@ services:
       - "4200:4200"
     depends_on:
       - backend
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: ["observability"]
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   postgres_data:

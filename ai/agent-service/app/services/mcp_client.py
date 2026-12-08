@@ -20,6 +20,11 @@ from app.config import config
 from app.models.schemas import ToolCallResult
 
 
+def _internal_headers() -> dict[str, str]:
+    token = getattr(config, "internal_token", "") or ""
+    return {"X-Internal-Token": token} if token else {}
+
+
 def invoke_tools(
     tool_names: list[str],
     mcp_server_id: str | None = None,
@@ -42,7 +47,7 @@ def list_mcp_servers() -> list[dict[str, Any]]:
 
     url = f"{config.java_backend_url.rstrip('/')}/api/v1/mcp/servers"
     try:
-        response = httpx.get(url, timeout=8.0)
+        response = httpx.get(url, headers=_internal_headers(), timeout=8.0)
         response.raise_for_status()
         data = response.json()
         return data if isinstance(data, list) else []
@@ -63,7 +68,7 @@ def _invoke_via_java(server_id: str, tool_name: str, arguments: dict[str, Any]) 
     }
 
     try:
-        response = httpx.post(url, json=payload, timeout=25.0)
+        response = httpx.post(url, json=payload, headers=_internal_headers(), timeout=25.0)
         elapsed = int((time.time() - started) * 1000)
         body = response.json() if response.content else {}
 

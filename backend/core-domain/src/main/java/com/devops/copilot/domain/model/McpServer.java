@@ -37,6 +37,9 @@ public class McpServer {
     @GeneratedValue
     private UUID id;
 
+    private UUID organizationId;
+    private UUID projectId;
+
     @Column(nullable = false)
     private String name;
 
@@ -64,6 +67,14 @@ public class McpServer {
     @Column(length = 2000)
     private String lastError;
 
+    @Column(columnDefinition = "TEXT")
+    private String credentialsEncrypted;
+
+    private Integer maxExecutionsPerMinute = 30;
+
+    @Column(nullable = false)
+    private boolean readOnlyDefault = true;
+
     private OffsetDateTime lastCheckedAt;
 
     private OffsetDateTime createdAt = OffsetDateTime.now();
@@ -73,6 +84,11 @@ public class McpServer {
     public UUID getId() {
         return id;
     }
+
+    public UUID getOrganizationId() { return organizationId; }
+    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
+    public UUID getProjectId() { return projectId; }
+    public void setProjectId(UUID projectId) { this.projectId = projectId; }
 
     public String getName() {
         return name;
@@ -137,6 +153,13 @@ public class McpServer {
     public void setLastError(String lastError) {
         this.lastError = lastError;
     }
+
+    public String getCredentialsEncrypted() { return credentialsEncrypted; }
+    public void setCredentialsEncrypted(String credentialsEncrypted) { this.credentialsEncrypted = credentialsEncrypted; }
+    public Integer getMaxExecutionsPerMinute() { return maxExecutionsPerMinute; }
+    public void setMaxExecutionsPerMinute(Integer maxExecutionsPerMinute) { this.maxExecutionsPerMinute = maxExecutionsPerMinute; }
+    public boolean isReadOnlyDefault() { return readOnlyDefault; }
+    public void setReadOnlyDefault(boolean readOnlyDefault) { this.readOnlyDefault = readOnlyDefault; }
 
     public OffsetDateTime getLastCheckedAt() {
         return lastCheckedAt;

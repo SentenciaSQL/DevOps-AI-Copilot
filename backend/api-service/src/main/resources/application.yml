@@ -10,12 +10,16 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:devops}
   jpa:
     hibernate:
+      # Flyway owns new Phase 6+ tables; Hibernate update keeps evolving MCP/AI schema locally.
       ddl-auto: update
     open-in-view: false
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
@@ -27,12 +31,27 @@ devops:
     require-allowlist: true
   ai:
     base-url: ${DEVOPS_AI_BASE_URL:http://localhost:8090}
+  security:
+    jwt:
+      secret: ${DEVOPS_JWT_SECRET:devops-ai-copilot-dev-secret-change-me-32bytes-min}
+      expiration-minutes: 720
+      issuer: devops-ai-copilot
+    internal:
+      token: ${DEVOPS_INTERNAL_TOKEN:dev-internal-token-change-me}
+    secrets:
+      key: ${DEVOPS_SECRETS_KEY:devops-ai-copilot-local-secret-key-32b}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
 
 logging:
   level:
