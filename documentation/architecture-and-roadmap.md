@@ -121,7 +121,7 @@ Response:
 - xterm.js `latest` (only where terminal required)
 
 ### Backend
-- Java `25`
+- Java `21` (LTS; Docker Temurin 21)
 - Spring Boot `3.5.x`
 - Spring Security, Web, Validation, Data JPA
 - PostgreSQL driver `42.7.x`

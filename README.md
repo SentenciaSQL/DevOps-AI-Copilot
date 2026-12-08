@@ -8,7 +8,7 @@ Modern AI-powered DevOps platform.
 - **Phase 2** complete: polished Angular SaaS shell and feature screens with simulated operational data.
 - **Phase 3** complete: MCP server management, discovery, execution, and history (GitHub / Jenkins / Kubernetes).
 - **Phase 4** complete: Java↔Python AI integration, provider routing, and SSE execution streaming.
-- **Phase 5** in progress: DevOps intelligence analyzers and human approval workflows.
+- **Phase 5** complete: DevOps intelligence analyzers and human approval workflows.
 
 ## Monorepo
 
@@ -31,6 +31,22 @@ Services:
 - AI Service: `http://localhost:8090/health`
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
+
+### Backend only
+
+Requires **JDK 21+** and Maven 3.9+:
+
+```bash
+cd backend
+mvn -pl api-service -am package -DskipTests
+```
+
+If you still see `maven:3.9.9-eclipse-temurin-25: not found`, your clone is stale:
+
+```bash
+git checkout main
+git pull origin main
+```
 
 ### Frontend only
 
