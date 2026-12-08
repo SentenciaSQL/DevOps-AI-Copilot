@@ -22,6 +22,9 @@ public class Organization {
     @Column(nullable = false, unique = true, length = 120)
     private String slug;
 
+    @Column(columnDefinition = "TEXT")
+    private String settingsJson;
+
     @Column(nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -30,6 +33,8 @@ public class Organization {
     public void setName(String name) { this.name = name; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
+    public String getSettingsJson() { return settingsJson; }
+    public void setSettingsJson(String settingsJson) { this.settingsJson = settingsJson; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
 }

@@ -6,6 +6,7 @@ import {
   LucideBell,
   LucideBoxes,
   LucideBot,
+  LucideBuilding2,
   LucideChevronLeft,
   LucideChevronRight,
   LucideGitBranch,
@@ -15,6 +16,7 @@ import {
   LucideSearch,
   LucideSettings,
   LucideTriangleAlert,
+  LucideWorkflow,
 } from '@lucide/angular';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
@@ -34,6 +36,8 @@ interface NavItem {
     | 'integrations'
     | 'history'
     | 'observability'
+    | 'automations'
+    | 'organization'
     | 'settings';
 }
 
@@ -49,6 +53,7 @@ interface NavItem {
     LucideBell,
     LucideBoxes,
     LucideBot,
+    LucideBuilding2,
     LucideChevronLeft,
     LucideChevronRight,
     LucideGitBranch,
@@ -58,6 +63,7 @@ interface NavItem {
     LucideSearch,
     LucideSettings,
     LucideTriangleAlert,
+    LucideWorkflow,
   ],
   template: `
     @if (isLogin()) {
@@ -105,6 +111,8 @@ interface NavItem {
                 @case ('integrations') { <svg lucidePlug [size]="17"></svg> }
                 @case ('history') { <svg lucideHistory [size]="17"></svg> }
                 @case ('observability') { <svg lucideActivity [size]="17"></svg> }
+                @case ('automations') { <svg lucideWorkflow [size]="17"></svg> }
+                @case ('organization') { <svg lucideBuilding2 [size]="17"></svg> }
                 @case ('settings') { <svg lucideSettings [size]="17"></svg> }
               }
               @if (!workspace.sidebarCollapsed()) {
@@ -367,8 +375,10 @@ export class AppComponent {
     { label: 'Pipelines', path: '/pipelines', key: 'pipelines' },
     { label: 'Incidents', path: '/incidents', key: 'incidents' },
     { label: 'MCP Integrations', path: '/integrations', key: 'integrations' },
+    { label: 'Automations', path: '/automations', key: 'automations' },
     { label: 'Execution History', path: '/history', key: 'history' },
     { label: 'Observability', path: '/observability', key: 'observability' },
+    { label: 'Organization', path: '/organization', key: 'organization' },
     { label: 'Settings', path: '/settings', key: 'settings' },
   ];
 

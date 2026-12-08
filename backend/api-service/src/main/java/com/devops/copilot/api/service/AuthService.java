@@ -34,6 +34,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuditService auditService;
     private final AuthorizationService authorizationService;
+    private final SubscriptionBillingService subscriptionBillingService;
 
     public AuthService(
             AppUserRepository userRepository,
@@ -44,7 +45,8 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             AuditService auditService,
-            AuthorizationService authorizationService) {
+            AuthorizationService authorizationService,
+            SubscriptionBillingService subscriptionBillingService) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.projectRepository = projectRepository;
@@ -54,6 +56,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.auditService = auditService;
         this.authorizationService = authorizationService;
+        this.subscriptionBillingService = subscriptionBillingService;
     }
 
     @Transactional
@@ -105,6 +108,7 @@ public class AuthService {
             environmentRepository.save(environment);
         }
 
+        subscriptionBillingService.ensureFreeSubscription(org.getId());
         auditService.record("USER_REGISTERED", "USER", user.getId().toString(), Map.of("email", email));
         return toAuthResponse(user, org);
     }

@@ -10,4 +10,6 @@ public interface McpServerRepository extends JpaRepository<McpServer, UUID> {
     List<McpServer> findAllByOrderByCreatedAtAsc();
 
     Optional<McpServer> findByNameIgnoreCase(String name);
+
+    long countByOrganizationId(UUID organizationId);
 }

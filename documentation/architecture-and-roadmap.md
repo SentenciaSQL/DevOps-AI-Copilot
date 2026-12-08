@@ -220,3 +220,9 @@ Implemented:
 - Phase 6: JWT auth, RBAC roles, org/project membership, MCP secret encryption, audit logs, execution policies.
 - Phase 7: RCA investigations (confirmed vs hypothesis), deployment risk analysis, token/cost tracking.
 - Phase 8: Actuator/Prometheus metrics, observability dashboard API/UI, optional Prometheus/Grafana Compose profile.
+
+
+## Phases 9–10 status
+
+- Phase 9: automation rules/triggers/runs with approval-gated MCP actions.
+- Phase 10: organization admin, invitations, subscription plans/limits, Stripe checkout scaffold.

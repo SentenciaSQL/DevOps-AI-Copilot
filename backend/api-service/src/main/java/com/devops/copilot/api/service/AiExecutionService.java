@@ -35,6 +35,7 @@ public class AiExecutionService {
     private final ObjectMapper objectMapper;
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
+    private final PlanLimitService planLimitService;
     private final ExecutorService executorService = Executors.newCachedThreadPool();
 
     public AiExecutionService(
@@ -45,7 +46,8 @@ public class AiExecutionService {
             AiAgentClient aiAgentClient,
             ObjectMapper objectMapper,
             AuthorizationService authorizationService,
-            AuditService auditService) {
+            AuditService auditService,
+            PlanLimitService planLimitService) {
         this.executionRepository = executionRepository;
         this.eventRepository = eventRepository;
         this.approvalRepository = approvalRepository;
@@ -54,11 +56,13 @@ public class AiExecutionService {
         this.objectMapper = objectMapper;
         this.authorizationService = authorizationService;
         this.auditService = auditService;
+        this.planLimitService = planLimitService;
     }
 
     @Transactional
     public AiDtos.AiExecutionResponse startExecution(AiDtos.StartAiExecutionRequest request) {
         UserPrincipal user = authorizationService.requireUser();
+        planLimitService.assertCanRunAiAndIncrement(user.getOrganizationId());
         // LLM output never grants authorization — approvals remain Java-owned.
         AiExecution execution = new AiExecution();
         execution.setPrompt(sanitizePrompt(request.prompt().trim()));
