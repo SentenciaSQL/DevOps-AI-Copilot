@@ -35,6 +35,7 @@ public class McpIntegrationService {
     private final SecretEncryptionService secretEncryptionService;
     private final AuditService auditService;
     private final AuthorizationService authorizationService;
+    private final PlanLimitService planLimitService;
 
     public McpIntegrationService(
             McpServerRepository serverRepository,
@@ -45,7 +46,8 @@ public class McpIntegrationService {
             ObjectMapper objectMapper,
             SecretEncryptionService secretEncryptionService,
             AuditService auditService,
-            AuthorizationService authorizationService) {
+            AuthorizationService authorizationService,
+            PlanLimitService planLimitService) {
         this.serverRepository = serverRepository;
         this.toolRepository = toolRepository;
         this.executionRepository = executionRepository;
@@ -55,18 +57,23 @@ public class McpIntegrationService {
         this.secretEncryptionService = secretEncryptionService;
         this.auditService = auditService;
         this.authorizationService = authorizationService;
+        this.planLimitService = planLimitService;
     }
 
     @Transactional(readOnly = true)
     public List<McpDtos.McpServerResponse> listServers() {
+        var user = authorizationService.requireUser();
         return serverRepository.findAllByOrderByCreatedAtAsc().stream()
+                .filter(server -> user.getOrganizationId() == null
+                        || user.getOrganizationId().equals(server.getOrganizationId())
+                        || server.getOrganizationId() == null)
                 .map(this::toServerResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public McpDtos.McpServerResponse getServer(UUID id) {
-        return toServerResponse(requireServer(id));
+        return toServerResponse(requireOrgServer(id));
     }
 
     @Transactional
@@ -75,6 +82,7 @@ public class McpIntegrationService {
                 com.devops.copilot.domain.model.AppUser.GlobalRole.OWNER,
                 com.devops.copilot.domain.model.AppUser.GlobalRole.ADMIN,
                 com.devops.copilot.domain.model.AppUser.GlobalRole.OPERATOR);
+        planLimitService.assertCanAddMcp(authorizationService.requireUser().getOrganizationId());
         validateEndpoint(request.transportType(), request.endpointOrCommand());
         McpServer server = new McpServer();
         server.setName(request.name().trim());
@@ -287,9 +295,21 @@ public class McpIntegrationService {
     }
 
     private McpServer requireServer(UUID id) {
-        return serverRepository
+        return requireOrgServer(id);
+    }
+
+    private McpServer requireOrgServer(UUID id) {
+        McpServer server = serverRepository
                 .findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MCP server not found"));
+        var user = authorizationService.requireUser();
+        if (server.getOrganizationId() != null
+                && user.getOrganizationId() != null
+                && !user.getOrganizationId().equals(server.getOrganizationId())
+                && !"OWNER".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "MCP server belongs to another organization");
+        }
+        return server;
     }
 
     private void ensureAllowlistedAndEnabled(McpServer server) {

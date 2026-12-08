@@ -10,6 +10,8 @@ import { ExecutionHistoryPageComponent } from './features/history/execution-hist
 import { SettingsPageComponent } from './features/settings/settings-page.component';
 import { LoginPageComponent } from './features/login/login-page.component';
 import { ObservabilityPageComponent } from './features/observability/observability-page.component';
+import { AutomationsPageComponent } from './features/automations/automations-page.component';
+import { OrganizationPageComponent } from './features/organization/organization-page.component';
 
 export const appRoutes: Routes = [
   { path: 'login', component: LoginPageComponent },
@@ -20,7 +22,9 @@ export const appRoutes: Routes = [
   { path: 'pipelines', component: PipelinesPageComponent, canActivate: [authGuard] },
   { path: 'incidents', component: IncidentsPageComponent, canActivate: [authGuard] },
   { path: 'integrations', component: IntegrationsPageComponent, canActivate: [authGuard] },
+  { path: 'automations', component: AutomationsPageComponent, canActivate: [authGuard] },
   { path: 'history', component: ExecutionHistoryPageComponent, canActivate: [authGuard] },
   { path: 'observability', component: ObservabilityPageComponent, canActivate: [authGuard] },
+  { path: 'organization', component: OrganizationPageComponent, canActivate: [authGuard] },
   { path: 'settings', component: SettingsPageComponent, canActivate: [authGuard] },
 ];

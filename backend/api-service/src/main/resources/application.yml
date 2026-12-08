@@ -40,6 +40,11 @@ devops:
       token: ${DEVOPS_INTERNAL_TOKEN:dev-internal-token-change-me}
     secrets:
       key: ${DEVOPS_SECRETS_KEY:devops-ai-copilot-local-secret-key-32b}
+  billing:
+    stripe:
+      enabled: ${STRIPE_ENABLED:false}
+      publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+      secret-key: ${STRIPE_SECRET_KEY:}
 
 management:
   endpoints:

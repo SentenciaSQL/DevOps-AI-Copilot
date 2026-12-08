@@ -43,6 +43,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/register",
+                                "/api/v1/organization/invitations/accept",
+                                "/api/v1/billing/stripe/webhook",
                                 "/api/v1/health",
                                 "/actuator/health",
                                 "/actuator/info",
