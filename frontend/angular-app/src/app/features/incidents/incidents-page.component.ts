@@ -1,5 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MockPlatformService } from '../../core/services/mock-platform.service';
+import {
+  AnalysisResponse,
+  IntelligenceApiService,
+} from '../../core/services/intelligence-api.service';
+import { WorkspaceStateService } from '../../core/state/workspace-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 
@@ -12,7 +17,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       title="Incidents"
       subtitle="Track severity, root-cause hypotheses, and AI investigation summaries."
     >
-      <span class="chip">Simulated incident board</span>
+      <span class="chip">Investigate opens approval records for risky actions</span>
     </app-page-header>
 
     <section class="incident-layout">
@@ -51,6 +56,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
             <div class="badges">
               <app-status-badge [label]="incident.severity" [tone]="incident.severity" />
               <app-status-badge [label]="incident.status" [tone]="incident.status" />
+              <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="investigate(incident)">
+                Investigate with AI
+              </button>
             </div>
           </div>
 
@@ -72,101 +80,99 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
               </ul>
             </div>
           </div>
+
+          @if (analysis(); as result) {
+            <div class="analysis">
+              <h3 class="panel-title">Live investigation · {{ result.dataMode }}</h3>
+              <p>{{ result.summary }}</p>
+              <div class="section-label">Findings</div>
+              <ul>
+                @for (finding of result.findings; track finding) {
+                  <li>{{ finding }}</li>
+                }
+              </ul>
+              <div class="section-label">Recommendations</div>
+              <ul>
+                @for (rec of result.recommendations; track rec) {
+                  <li>{{ rec }}</li>
+                }
+              </ul>
+              @if (result.proposedActions.length) {
+                <div class="section-label">Proposed actions queued for approval</div>
+                <ul>
+                  @for (action of result.proposedActions; track action.operationName) {
+                    <li>{{ action.operationName }} · {{ action.riskLevel }} · {{ action.description }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+          @if (errorMessage()) {
+            <p class="muted">{{ errorMessage() }}</p>
+          }
         </article>
       }
     </section>
   `,
   styles: [
     `
-      .incident-layout {
-        display: grid;
-        gap: 0.9rem;
-      }
-
-      .panel {
-        padding: 1rem;
-      }
-
-      .clickable {
-        cursor: pointer;
-      }
-
-      .clickable:hover {
-        background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
-      }
-
-      .detail-head {
-        display: flex;
-        justify-content: space-between;
-        gap: 1rem;
-        margin-bottom: 0.9rem;
-      }
-
-      .badges {
-        display: flex;
-        gap: 0.4rem;
-        align-items: start;
-      }
-
-      .detail-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.8rem;
-      }
-
-      .block {
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 0.85rem;
-        background: color-mix(in srgb, var(--bg-soft) 75%, transparent);
-      }
-
-      .span-2 {
-        grid-column: span 2;
-      }
-
-      .section-label {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-subtle);
-        font-weight: 600;
-        margin-bottom: 0.4rem;
-      }
-
-      p,
-      ul {
-        margin: 0;
-        line-height: 1.5;
-        font-size: 0.9rem;
-      }
-
-      ul {
-        padding-left: 1.1rem;
-        color: var(--text-subtle);
-      }
-
-      .tiny {
-        font-size: 0.74rem;
-      }
-
+      .incident-layout { display: grid; gap: 0.9rem; }
+      .panel { padding: 1rem; }
+      .clickable { cursor: pointer; }
+      .clickable:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+      .detail-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.9rem; }
+      .badges { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+      .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+      .block, .analysis { border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem; background: color-mix(in srgb, var(--bg-soft) 75%, transparent); }
+      .analysis { margin-top: 0.9rem; }
+      .span-2 { grid-column: span 2; }
+      .section-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-subtle); font-weight: 600; margin: 0.45rem 0; }
+      p, ul { margin: 0; line-height: 1.5; font-size: 0.9rem; }
+      ul { padding-left: 1.1rem; color: var(--text-subtle); }
+      .tiny { font-size: 0.74rem; }
       @media (max-width: 900px) {
-        .detail-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .span-2 {
-          grid-column: auto;
-        }
+        .detail-grid { grid-template-columns: 1fr; }
+        .span-2 { grid-column: auto; }
       }
     `,
   ],
 })
 export class IncidentsPageComponent {
   readonly data = inject(MockPlatformService);
+  private readonly intelligence = inject(IntelligenceApiService);
+  private readonly workspace = inject(WorkspaceStateService);
+
   readonly selectedId = signal('i1');
+  readonly busy = signal(false);
+  readonly analysis = signal<AnalysisResponse | null>(null);
+  readonly errorMessage = signal('');
 
   readonly selected = computed(() =>
     this.data.incidents().find((incident) => incident.id === this.selectedId()),
   );
+
+  investigate(incident: {
+    title: string;
+    affectedService: string;
+    possibleRootCause: string;
+    aiSummary: string;
+  }) {
+    this.busy.set(true);
+    this.errorMessage.set('');
+    this.intelligence
+      .investigateIncident({
+        serviceName: incident.affectedService,
+        environment: this.workspace.selectedEnvironment(),
+        rawEvidence: `${incident.title}. ${incident.possibleRootCause}. ${incident.aiSummary}`,
+      })
+      .subscribe((result) => {
+        this.busy.set(false);
+        if (!result) {
+          this.errorMessage.set('Intelligence API unavailable. Start the Java backend to investigate incidents.');
+          this.analysis.set(null);
+          return;
+        }
+        this.analysis.set(result);
+      });
+  }
 }
