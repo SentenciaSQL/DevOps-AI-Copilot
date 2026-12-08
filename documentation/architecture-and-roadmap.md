@@ -177,3 +177,18 @@ Implemented in `frontend/angular-app`:
   - Settings (AI provider, theme, notifications, project defaults, security posture).
 - Clear labeling that data is simulated until Phase 3 MCP and Phase 4 AI wiring.
 
+
+## Phase 3 status (MCP integration)
+
+Implemented:
+
+- Persisted MCP server/tool/execution entities and repositories.
+- First-party Streamable HTTP and STDIO MCP clients (JSON-RPC).
+- Java APIs for register/update/test/discover/execute/history.
+- GitHub, Jenkins, and Kubernetes adapters with seeded registrations.
+- Clear LIVE_DISCOVERED vs REFERENCE_CATALOG data modes.
+- Mutating tool approval gate in Java.
+- Python AI service invokes tools through Java MCP APIs.
+- Angular Integrations + Execution History screens wired to backend APIs with explicit offline fallback.
+
+See `documentation/phase-3-mcp.md`.

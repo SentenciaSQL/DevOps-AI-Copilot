@@ -9,6 +9,9 @@ class AiExecuteRequest(BaseModel):
     userPrompt: str
     availableTools: list[str] = Field(default_factory=list)
     provider: str | None = None
+    # Optional MCP server id managed by the Java backend.
+    mcpServerId: str | None = None
+    toolArguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class ToolCallResult(BaseModel):

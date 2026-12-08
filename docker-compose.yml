@@ -37,8 +37,11 @@ services:
       dockerfile: Dockerfile
     environment:
       AI_DEFAULT_PROVIDER: openai
+      JAVA_BACKEND_URL: http://backend:8080
     ports:
       - "8090:8090"
+    depends_on:
+      - backend
 
   frontend:
     build:
