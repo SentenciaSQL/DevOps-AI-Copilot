@@ -1,10 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MockPlatformService } from '../../core/services/mock-platform.service';
+import { AiApiService } from '../../core/services/ai-api.service';
+import { McpApiService } from '../../core/services/mcp-api.service';
 import { WorkspaceStateService } from '../../core/state/workspace-state.service';
 import {
   CopilotMessage,
   CopilotProposedAction,
+  CopilotToolEvent,
 } from '../../core/models/platform.models';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
@@ -20,7 +22,7 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
       subtitle="Ask questions about deployments, pipelines, infrastructure, and incidents."
     >
       <span class="chip">Provider · {{ workspace.preferences().defaultProvider }}</span>
-      <span class="chip">Data · simulated Phase 2</span>
+      <span class="chip">{{ modeLabel() }}</span>
     </app-page-header>
 
     <section class="copilot-layout">
@@ -46,7 +48,10 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
                   @for (tool of message.tools; track tool.name) {
                     <div class="tool-row">
                       <span>{{ tool.name }}</span>
-                      <app-status-badge [label]="tool.status" [tone]="tool.status === 'success' ? 'ok' : tool.status === 'running' ? 'warn' : 'danger'" />
+                      <app-status-badge
+                        [label]="tool.status"
+                        [tone]="tool.status === 'success' ? 'ok' : tool.status === 'running' ? 'warn' : 'danger'"
+                      />
                       @if (tool.durationMs) {
                         <span class="muted tiny">{{ tool.durationMs }}ms</span>
                       }
@@ -93,7 +98,7 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
                   {{ message.expanded ? 'Hide technical details' : 'Show technical details' }}
                 </button>
                 @if (message.expanded) {
-                  <app-log-viewer [content]="message.technicalDetails" title="Tool output" />
+                  <app-log-viewer [content]="message.technicalDetails" title="Execution details" />
                 }
               }
             </div>
@@ -126,17 +131,13 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
             <div>{{ workspace.selectedEnvironment() }}</div>
           </div>
           <div class="side-item">
-            <div class="muted tiny">Connected tools</div>
-            <div class="chip-list">
-              @for (integration of data.integrations(); track integration.id) {
-                <span class="chip">{{ integration.kind }}</span>
-              }
-            </div>
+            <div class="muted tiny">Progress</div>
+            <p class="muted tiny copy">{{ progress() }}</p>
           </div>
           <div class="side-item">
             <div class="muted tiny">Safety</div>
             <p class="muted tiny copy">
-              Read-only tools can run automatically. Destructive production actions always require approval.
+              Java owns authorization. Mutating MCP tools require explicit approval and are never auto-run by the AI service.
             </p>
           </div>
         </div>
@@ -250,12 +251,6 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
         gap: 0.3rem;
       }
 
-      .chip-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-      }
-
       .tiny {
         font-size: 0.74rem;
       }
@@ -278,12 +273,17 @@ import { LogViewerComponent } from '../../shared/components/log-viewer.component
     `,
   ],
 })
-export class AiCopilotPageComponent {
-  readonly data = inject(MockPlatformService);
+export class AiCopilotPageComponent implements OnDestroy {
   readonly workspace = inject(WorkspaceStateService);
+  private readonly aiApi = inject(AiApiService);
+  private readonly mcpApi = inject(McpApiService);
 
   draft = '';
   busy = signal(false);
+  progress = signal('Idle');
+  modeLabel = signal('Phase 4 · Java + Python streaming');
+  private unsubscribeStream: (() => void) | null = null;
+  private selectedMcpServerId: string | undefined;
 
   suggestedPrompts = [
     'Why did my latest deployment fail?',
@@ -297,10 +297,22 @@ export class AiCopilotPageComponent {
       id: 'm0',
       role: 'assistant',
       content:
-        'I can inspect pipelines, deployments, logs, and incidents. Ask a question and I will summarize findings with clear next steps.',
+        'I can inspect pipelines, deployments, logs, and incidents through the Java backend and Python AI service. Ask a question to start a live execution stream.',
       timestamp: 'just now',
     },
   ]);
+
+  constructor() {
+    this.mcpApi.listServers().subscribe((result) => {
+      if (result.ok && result.servers.length) {
+        this.selectedMcpServerId = result.servers[0].id;
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    this.unsubscribeStream?.();
+  }
 
   ask(prompt: string) {
     this.draft = prompt;
@@ -319,15 +331,52 @@ export class AiCopilotPageComponent {
       content: prompt,
       timestamp: 'now',
     };
+    const assistantId = `a-${Date.now()}`;
+    const assistantMessage: CopilotMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: 'Starting AI execution…',
+      timestamp: 'now',
+      tools: [],
+      recommendations: [],
+      proposedActions: [],
+      technicalDetails: '',
+    };
 
-    this.messages.update((items) => [...items, userMessage]);
+    this.messages.update((items) => [...items, userMessage, assistantMessage]);
     this.draft = '';
     this.busy.set(true);
+    this.progress.set('Submitting to Java backend…');
 
-    window.setTimeout(() => {
-      this.messages.update((items) => [...items, this.buildAssistantReply(prompt)]);
-      this.busy.set(false);
-    }, 700);
+    this.aiApi
+      .start({
+        prompt,
+        provider: this.workspace.preferences().defaultProvider,
+        environment: this.workspace.selectedEnvironment(),
+        mcpServerId: this.selectedMcpServerId,
+        availableTools: [],
+      })
+      .subscribe({
+        next: (execution) => {
+          this.modeLabel.set('Live · streaming via Java SSE');
+          this.progress.set(`Execution ${execution.id} running…`);
+          this.unsubscribeStream?.();
+          this.unsubscribeStream = this.aiApi.stream(execution.id, (event) =>
+            this.onStreamEvent(assistantId, event),
+          );
+        },
+        error: () => {
+          this.modeLabel.set('Fallback · backend unavailable');
+          this.progress.set('Backend unavailable — local fallback response');
+          this.patchMessage(assistantId, {
+            content:
+              'Java AI API is unavailable. Showing a local fallback response so the UI remains usable. Start the backend/AI services for live streaming.',
+            recommendations: ['Run docker compose up --build', 'Verify /api/v1/ai/executions'],
+            technicalDetails: 'Fallback mode: POST /api/v1/ai/executions failed',
+          });
+          this.busy.set(false);
+        },
+      });
   }
 
   toggleDetails(messageId: string) {
@@ -352,90 +401,115 @@ export class AiCopilotPageComponent {
     );
   }
 
-  private buildAssistantReply(prompt: string): CopilotMessage {
-    const lower = prompt.toLowerCase();
-    const failedDeploy = lower.includes('deploy') || lower.includes('fail');
-    const pods = lower.includes('pod') || lower.includes('kubernetes') || lower.includes('unhealthy');
-    const jenkins = lower.includes('jenkins') || lower.includes('pipeline') || lower.includes('build');
+  private onStreamEvent(messageId: string, event: Record<string, unknown>) {
+    const type = String(event['type'] || 'message');
+    this.progress.set(`${type}: ${String(event['message'] || event['summary'] || '')}`.trim());
 
-    if (failedDeploy) {
-      return {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content:
-          'The latest checkout-api deploy failed because ConfigMap checkout-config is missing STRIPE_WEBHOOK_SECRET. One pod is CrashLoopBackOff and error rate jumped after release 1.8.4.',
-        timestamp: 'now',
-        tools: [
-          { name: 'jenkins.get_build', status: 'success', durationMs: 210 },
-          { name: 'k8s.describe_pod', status: 'success', durationMs: 180 },
-          { name: 'k8s.list_pods', status: 'success', durationMs: 140 },
-        ],
-        recommendations: [
-          'Rollback checkout-api to 1.8.3',
-          'Restore the missing secret and validate config before redeploy',
-        ],
-        proposedActions: [
-          {
-            id: 'act-1',
-            label: 'Rollback checkout-api deployment in Production',
-            riskLevel: 'high',
-            approvalStatus: 'pending',
-          },
-        ],
-        technicalDetails: `prompt: ${prompt}
-tools:
-- jenkins.get_build => FAILED stage Deploy
-- k8s.describe_pod => CrashLoopBackOff (missing env STRIPE_WEBHOOK_SECRET)
-- k8s.list_pods => checkout-api-7d8f9c unhealthy`,
-      };
+    if (type === 'analysis_completed') {
+      this.patchMessage(messageId, {
+        content: String(event['summary'] || 'Analysis completed'),
+        recommendations: Array.isArray(event['recommendedActions'])
+          ? (event['recommendedActions'] as string[])
+          : [],
+      });
     }
 
-    if (pods) {
-      return {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content:
-          'I found 2 unhealthy workloads: checkout-api-7d8f9c (critical, 7 restarts) and prometheus-0 (degraded memory pressure on node ip-10-0-14-8).',
-        timestamp: 'now',
-        tools: [{ name: 'k8s.list_pods', status: 'success', durationMs: 160 }],
-        recommendations: [
-          'Inspect checkout-api events and recent deploy diff',
-          'Consider temporary node scale-out while memory pressure is high',
-        ],
-        technicalDetails: `namespace=checkout pod=checkout-api-7d8f9c status=CrashLoopBackOff
-namespace=monitoring pod=prometheus-0 status=degraded memory=1.2Gi`,
-      };
+    if (type === 'tool_started') {
+      const toolName = String(event['toolName'] || 'tool');
+      this.updateTool(messageId, {
+        name: toolName,
+        status: 'running',
+      });
     }
 
-    if (jenkins) {
-      return {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content:
-          'payments-ci #1842 succeeded, but the integration test stage was about 3 minutes slower than baseline. No deploy blocker detected.',
-        timestamp: 'now',
-        tools: [{ name: 'jenkins.get_build', status: 'success', durationMs: 190 }],
-        recommendations: [
-          'Review flaky order-flow tests',
-          'Isolate CI database pool to reduce stage variance',
-        ],
-        technicalDetails: `build=payments-ci#1842 status=SUCCESS duration=8m12s
-stage=Integration Tests duration=3m05s (+3m vs baseline)`,
-      };
+    if (type === 'tool_finished') {
+      const toolName = String(event['toolName'] || 'tool');
+      const status = String(event['status'] || 'success').toLowerCase();
+      this.updateTool(messageId, {
+        name: toolName,
+        status: status === 'success' ? 'success' : status === 'simulated' ? 'running' : 'failed',
+        durationMs: Number(event['durationMs'] || 0),
+      });
+      if (String(event['status']).toUpperCase() === 'DENIED') {
+        this.appendProposedAction(messageId, {
+          id: `approval-${toolName}-${Date.now()}`,
+          label: `Approve mutating tool ${toolName}`,
+          riskLevel: 'high',
+          approvalStatus: 'pending',
+        });
+      }
     }
 
-    return {
-      id: `a-${Date.now()}`,
-      role: 'assistant',
-      content:
-        'I prepared a simulated investigation path for this request. In Phase 4 this will call the Python AI service and real MCP tools through the Java backend.',
-      timestamp: 'now',
-      tools: [
-        { name: 'github.get_workflow_run', status: 'success', durationMs: 120 },
-        { name: 'k8s.list_pods', status: 'success', durationMs: 150 },
-      ],
-      recommendations: ['Refine the question with a service name or time window'],
-      technicalDetails: `Simulated response for prompt: ${prompt}`,
-    };
+    if (type === 'completed' || type === 'done' || type === 'persisted') {
+      const findings = Array.isArray(event['findings']) ? (event['findings'] as string[]) : [];
+      const recommendations = Array.isArray(event['recommendedActions'])
+        ? (event['recommendedActions'] as string[])
+        : undefined;
+      this.patchMessage(messageId, {
+        content: String(event['summary'] || this.findMessage(messageId)?.content || 'Completed'),
+        recommendations: recommendations || this.findMessage(messageId)?.recommendations || [],
+        technicalDetails: JSON.stringify({ findings, event }, null, 2),
+      });
+      if (type !== 'persisted') {
+        // keep streaming until persisted/done
+      }
+      if (type === 'done' || type === 'persisted' || type === 'completed') {
+        this.busy.set(false);
+        this.progress.set('Completed');
+        this.unsubscribeStream?.();
+        this.unsubscribeStream = null;
+      }
+    }
+
+    if (type === 'failed' || type === 'stream_error' || type === 'timeout') {
+      this.patchMessage(messageId, {
+        content: `Execution failed: ${String(event['message'] || type)}`,
+        technicalDetails: JSON.stringify(event, null, 2),
+      });
+      this.busy.set(false);
+      this.progress.set('Failed');
+      this.unsubscribeStream?.();
+      this.unsubscribeStream = null;
+    }
+  }
+
+  private findMessage(id: string) {
+    return this.messages().find((item) => item.id === id);
+  }
+
+  private patchMessage(id: string, patch: Partial<CopilotMessage>) {
+    this.messages.update((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  private updateTool(messageId: string, tool: CopilotToolEvent) {
+    this.messages.update((items) =>
+      items.map((item) => {
+        if (item.id !== messageId) {
+          return item;
+        }
+        const tools = [...(item.tools || [])];
+        const index = tools.findIndex((entry) => entry.name === tool.name);
+        if (index >= 0) {
+          tools[index] = { ...tools[index], ...tool };
+        } else {
+          tools.push(tool);
+        }
+        return { ...item, tools };
+      }),
+    );
+  }
+
+  private appendProposedAction(messageId: string, action: CopilotProposedAction) {
+    this.messages.update((items) =>
+      items.map((item) => {
+        if (item.id !== messageId) {
+          return item;
+        }
+        return {
+          ...item,
+          proposedActions: [...(item.proposedActions || []), action],
+        };
+      }),
+    );
   }
 }

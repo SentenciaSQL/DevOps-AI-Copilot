@@ -16,6 +16,7 @@ class WorkflowState(TypedDict):
     findings: list[str]
     actions: list[str]
     tool_calls: list[dict]
+    provider_mode: str
 
 
 def analyze_request(state: WorkflowState) -> WorkflowState:
@@ -24,8 +25,14 @@ def analyze_request(state: WorkflowState) -> WorkflowState:
     router = ProviderRouter()
     output = router.run(state["provider"], state["prompt"])
     state["provider_summary"] = output.summary
-    state["findings"] = output.findings
-    state["actions"] = output.recommended_actions
+    state["findings"] = list(output.findings)
+    state["actions"] = list(output.recommended_actions)
+    state["provider_mode"] = output.mode
+    if output.mode == "FALLBACK":
+        state["findings"] = [
+            *state["findings"],
+            "LLM provider used fallback mode (missing credentials or provider error).",
+        ]
     return state
 
 

@@ -22,9 +22,10 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/devops_ai_copilot
       SPRING_DATASOURCE_USERNAME: devops
-      SPRING_DATASOURCE_PASSWORD: devops
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATASOURCE_PASSWORD: devops
+      DEVOPS_AI_BASE_URL: http://ai-service:8090
     ports:
       - "8080:8080"
     depends_on:
@@ -36,8 +37,11 @@ services:
       context: ./ai/agent-service
       dockerfile: Dockerfile
     environment:
-      AI_DEFAULT_PROVIDER: openai
+      AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-openai}
       JAVA_BACKEND_URL: http://backend:8080
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     ports:
       - "8090:8090"
     depends_on:
