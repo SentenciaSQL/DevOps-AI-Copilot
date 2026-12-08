@@ -6,6 +6,7 @@ import {
   AutomationRule,
   AutomationRun,
 } from '../../core/services/automation-api.service';
+import { AutomationTemplate, LaunchApiService } from '../../core/services/launch-api.service';
 
 @Component({
   selector: 'app-automations-page',
@@ -19,6 +20,22 @@ import {
           <p>Configurable DevOps workflows with mandatory approval for mutating MCP actions.</p>
         </div>
       </header>
+
+      <article class="panel">
+        <h2>Templates</h2>
+        <div class="list">
+          @for (tpl of templates(); track tpl.code) {
+            <div class="row">
+              <div>
+                <strong>{{ tpl.name }}</strong>
+                <div class="muted">{{ tpl.category }} · {{ tpl.triggerType }} → {{ tpl.actionType }}</div>
+                <div class="muted">{{ tpl.description }}</div>
+              </div>
+              <button class="btn primary" type="button" (click)="applyTemplate(tpl)">Apply</button>
+            </div>
+          }
+        </div>
+      </article>
 
       <article class="panel">
         <h2>Create rule</h2>
@@ -91,8 +108,10 @@ import {
 })
 export class AutomationsPageComponent implements OnInit {
   private readonly api = inject(AutomationApiService);
+  private readonly launchApi = inject(LaunchApiService);
   readonly rules = signal<AutomationRule[]>([]);
   readonly runs = signal<AutomationRun[]>([]);
+  readonly templates = signal<AutomationTemplate[]>([]);
   readonly message = signal('');
 
   name = 'Failed pipeline notifier';
@@ -107,6 +126,20 @@ export class AutomationsPageComponent implements OnInit {
   reload(): void {
     this.api.list().subscribe({ next: (items) => this.rules.set(items), error: () => this.rules.set([]) });
     this.api.runs().subscribe({ next: (items) => this.runs.set(items), error: () => this.runs.set([]) });
+    this.launchApi.templates().subscribe({
+      next: (items) => this.templates.set(items),
+      error: () => this.templates.set([]),
+    });
+  }
+
+  applyTemplate(tpl: AutomationTemplate): void {
+    this.launchApi.applyTemplate(tpl.code).subscribe({
+      next: () => {
+        this.message.set(`Applied template ${tpl.code}`);
+        this.reload();
+      },
+      error: (err) => this.message.set(err?.error?.message || err?.message || 'Template apply failed'),
+    });
   }
 
   create(): void {

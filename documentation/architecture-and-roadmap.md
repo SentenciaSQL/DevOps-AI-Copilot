@@ -226,3 +226,11 @@ Implemented:
 
 - Phase 9: automation rules/triggers/runs with approval-gated MCP actions.
 - Phase 10: organization admin, invitations, subscription plans/limits, Stripe checkout scaffold.
+
+
+## Phases 11–12 status
+
+- Phase 11: prod Compose, nginx frontend image, K8s manifests + HPA, Redis AI queue, readiness/backup/logging/env profiles.
+- Phase 12: onboarding wizard, marketplace catalog, automation templates, product analytics, user/integration/deployment docs.
+
+Details: `documentation/phase-11-12.md`.

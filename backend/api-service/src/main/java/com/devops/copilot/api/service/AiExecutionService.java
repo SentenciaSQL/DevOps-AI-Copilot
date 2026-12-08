@@ -19,13 +19,19 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AiExecutionService {
+
+    private static final Logger log = LoggerFactory.getLogger(AiExecutionService.class);
 
     private final AiExecutionRepository executionRepository;
     private final AiExecutionEventRepository eventRepository;
@@ -36,6 +42,7 @@ public class AiExecutionService {
     private final AuthorizationService authorizationService;
     private final AuditService auditService;
     private final PlanLimitService planLimitService;
+    private final AiJobQueueService aiJobQueueService;
     private final ExecutorService executorService = Executors.newCachedThreadPool();
 
     public AiExecutionService(
@@ -47,7 +54,8 @@ public class AiExecutionService {
             ObjectMapper objectMapper,
             AuthorizationService authorizationService,
             AuditService auditService,
-            PlanLimitService planLimitService) {
+            PlanLimitService planLimitService,
+            AiJobQueueService aiJobQueueService) {
         this.executionRepository = executionRepository;
         this.eventRepository = eventRepository;
         this.approvalRepository = approvalRepository;
@@ -57,6 +65,7 @@ public class AiExecutionService {
         this.authorizationService = authorizationService;
         this.auditService = auditService;
         this.planLimitService = planLimitService;
+        this.aiJobQueueService = aiJobQueueService;
     }
 
     @Transactional
@@ -80,9 +89,37 @@ public class AiExecutionService {
         UUID executionId = execution.getId();
         Map<String, Object> agentRequest = buildAgentRequest(execution, request);
 
-        executorService.submit(() -> runStreamingExecution(executionId, agentRequest));
+        // Enqueue only after commit so Redis workers never race an uncommitted row.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatchJob(executionId, agentRequest);
+                }
+            });
+        } else {
+            dispatchJob(executionId, agentRequest);
+        }
 
         return toResponse(executionRepository.findById(executionId).orElse(execution));
+    }
+
+    /** Used by Redis worker (and local fallback) to process a queued execution. */
+    public void runQueuedJob(UUID executionId, Map<String, Object> agentRequest) {
+        runStreamingExecution(executionId, agentRequest);
+    }
+
+    private void dispatchJob(UUID executionId, Map<String, Object> agentRequest) {
+        if (aiJobQueueService.useRedis()) {
+            try {
+                aiJobQueueService.enqueue(executionId, agentRequest);
+                return;
+            } catch (Exception ex) {
+                // Keep local progress when Redis is misconfigured — honest degradation.
+                log.warn("Redis enqueue failed for {}; running locally: {}", executionId, ex.getMessage());
+            }
+        }
+        executorService.submit(() -> runStreamingExecution(executionId, agentRequest));
     }
 
     @Transactional(readOnly = true)

@@ -31,6 +31,9 @@ devops:
     require-allowlist: true
   ai:
     base-url: ${DEVOPS_AI_BASE_URL:http://localhost:8090}
+    queue:
+      mode: ${DEVOPS_AI_QUEUE_MODE:local}
+      key: ${DEVOPS_AI_QUEUE_KEY:devops:ai:jobs}
   security:
     jwt:
       secret: ${DEVOPS_JWT_SECRET:devops-ai-copilot-dev-secret-change-me-32bytes-min}

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: copilot-config
+  namespace: devops-ai-copilot
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/devops_ai_copilot"
+  SPRING_DATASOURCE_USERNAME: "devops"
+  SPRING_DATA_REDIS_HOST: "redis"
+  SPRING_DATA_REDIS_PORT: "6379"
+  DEVOPS_AI_BASE_URL: "http://ai-service:8090"
+  DEVOPS_AI_QUEUE_MODE: "redis"
+  JAVA_BACKEND_URL: "http://backend:8080"
+  AI_DEFAULT_PROVIDER: "openai"
