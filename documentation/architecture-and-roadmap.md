@@ -203,3 +203,13 @@ Implemented:
 - Java AI execution persistence + event log + SSE proxy endpoint.
 - Angular Copilot wired to live execution streaming via Java.
 - Denied mutating MCP tools create approval records.
+
+
+## Phase 5 status (DevOps intelligence)
+
+Implemented:
+
+- Java analyzers for pipelines, Kubernetes health, logs, and incidents.
+- Human approval workflow APIs (approve/reject/execute).
+- Incident investigation creates pending approvals for risky actions.
+- Angular wiring on Pipelines, Incidents, Infrastructure, and Execution History.

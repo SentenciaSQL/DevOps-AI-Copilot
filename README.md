@@ -7,7 +7,8 @@ Modern AI-powered DevOps platform.
 - **Phase 1** complete: monorepo foundation, Spring Boot API, FastAPI AI service, Docker Compose.
 - **Phase 2** complete: polished Angular SaaS shell and feature screens with simulated operational data.
 - **Phase 3** complete: MCP server management, discovery, execution, and history (GitHub / Jenkins / Kubernetes).
-- **Phase 4** in progress: Java↔Python AI integration, provider routing, and SSE execution streaming.
+- **Phase 4** complete: Java↔Python AI integration, provider routing, and SSE execution streaming.
+- **Phase 5** in progress: DevOps intelligence analyzers and human approval workflows.
 
 ## Monorepo
 
@@ -51,3 +52,5 @@ The Angular dev server proxies `/api` to the backend (`proxy.conf.json`).
 ## AI notes
 
 - Details: `documentation/phase-4-ai.md`
+
+- Intelligence notes: `documentation/phase-5-intelligence.md`

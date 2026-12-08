@@ -1,5 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MockPlatformService } from '../../core/services/mock-platform.service';
+import {
+  AnalysisResponse,
+  IntelligenceApiService,
+} from '../../core/services/intelligence-api.service';
+import { WorkspaceStateService } from '../../core/state/workspace-state.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 
@@ -14,8 +19,22 @@ type InfraTab = 'pods' | 'deployments' | 'services' | 'nodes';
       title="Infrastructure"
       subtitle="Kubernetes clusters, workloads, and container health."
     >
-      <span class="chip">Simulated cluster inventory</span>
+      <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="analyzeHealth()">
+        Analyze cluster health
+      </button>
     </app-page-header>
+
+    @if (analysis(); as result) {
+      <article class="card panel" style="margin-bottom: 0.9rem; padding: 1rem;">
+        <h2 class="panel-title">Health analysis · {{ result.dataMode }}</h2>
+        <p>{{ result.summary }}</p>
+        <ul>
+          @for (finding of result.findings; track finding) {
+            <li>{{ finding }}</li>
+          }
+        </ul>
+      </article>
+    }
 
     <section class="infra-layout">
       <article class="card panel">
@@ -284,12 +303,33 @@ type InfraTab = 'pods' | 'deployments' | 'services' | 'nodes';
 })
 export class InfrastructurePageComponent {
   private readonly data = inject(MockPlatformService);
+  private readonly intelligence = inject(IntelligenceApiService);
+  private readonly workspace = inject(WorkspaceStateService);
 
   readonly cluster = this.data.cluster;
   readonly tabs: InfraTab[] = ['pods', 'deployments', 'services', 'nodes'];
   readonly activeTab = signal<InfraTab>('pods');
   readonly selectedNamespace = signal('all');
   readonly selectedPod = signal('checkout-api-7d8f9c');
+  readonly busy = signal(false);
+  readonly analysis = signal<AnalysisResponse | null>(null);
+
+  analyzeHealth() {
+    this.busy.set(true);
+    const evidence = this.cluster()
+      .pods.map((pod) => `${pod.name} status=${pod.status} restarts=${pod.restarts} memory=${pod.memory}`)
+      .join('\n');
+    this.intelligence
+      .analyzeKubernetes({
+        serviceName: this.cluster().name,
+        environment: this.workspace.selectedEnvironment(),
+        rawEvidence: evidence,
+      })
+      .subscribe((result) => {
+        this.busy.set(false);
+        this.analysis.set(result);
+      });
+  }
 
   readonly filteredPods = computed(() => {
     const ns = this.selectedNamespace();
