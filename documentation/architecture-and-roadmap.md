@@ -192,3 +192,14 @@ Implemented:
 - Angular Integrations + Execution History screens wired to backend APIs with explicit offline fallback.
 
 See `documentation/phase-3-mcp.md`.
+
+
+## Phase 4 status (AI integration)
+
+Implemented:
+
+- Real OpenAI / Anthropic / Ollama provider routing with explicit FALLBACK mode.
+- Python SSE stream endpoint `/v1/ai/execute/stream`.
+- Java AI execution persistence + event log + SSE proxy endpoint.
+- Angular Copilot wired to live execution streaming via Java.
+- Denied mutating MCP tools create approval records.
