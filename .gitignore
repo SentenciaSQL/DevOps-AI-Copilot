@@ -1,6 +1,7 @@
 # Node
 node_modules/
 dist/
+.angular/
 
 # Python
 __pycache__/

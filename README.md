@@ -1,14 +1,19 @@
 # DevOps AI Copilot
 
-Modern AI-powered DevOps platform foundation.
+Modern AI-powered DevOps platform.
+
+## Current status
+
+- **Phase 1** complete: monorepo foundation, Spring Boot API, FastAPI AI service, Docker Compose.
+- **Phase 2** in progress on UI: polished Angular SaaS shell and feature screens with realistic simulated data.
 
 ## Monorepo
 
-- `frontend/angular-app` - Angular SaaS UI shell + dashboard.
-- `backend` - modular Spring Boot backend (modular monolith style).
-- `ai/agent-service` - simple educational FastAPI + LangGraph service.
-- `infrastructure` - docker and scripts.
-- `documentation` - architecture and implementation docs.
+- `frontend/angular-app` — Angular SaaS UI
+- `backend` — modular Spring Boot backend
+- `ai/agent-service` — educational FastAPI + LangGraph service
+- `infrastructure` — docker and scripts
+- `documentation` — architecture and roadmap
 
 ## Quick start
 
@@ -23,8 +28,17 @@ Services:
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
 
+### Frontend only
+
+```bash
+cd frontend/angular-app
+npm install
+npm start
+```
+
 ## Notes
 
-- Some data in the UI is realistic mock data for MVP screens.
+- Phase 2 UI uses realistic **simulated** operational data.
+- Real MCP integrations arrive in Phase 3.
+- Real LLM + streaming wiring arrives in Phase 4.
 - Backend owns authorization, persistence, and approvals.
-- Python service is intentionally simple and educational.

@@ -5,5 +5,8 @@ import { AppComponent } from './app/app.component';
 import { appRoutes } from './app/app.routes';
 
 bootstrapApplication(AppComponent, {
-  providers: [provideRouter(appRoutes), provideZoneChangeDetection({ eventCoalescing: true })],
+  providers: [
+    provideRouter(appRoutes),
+    provideZoneChangeDetection({ eventCoalescing: true }),
+  ],
 }).catch((err) => console.error(err));
