@@ -1,0 +1,111 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: devops_ai_copilot
+      POSTGRES_USER: ${POSTGRES_USER:-devops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/scripts/backup-postgres.sh:/scripts/backup-postgres.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-devops} -d devops_ai_copilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: api-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/devops_ai_copilot
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-devops}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      DEVOPS_AI_BASE_URL: http://ai-service:8090
+      DEVOPS_AI_QUEUE_MODE: redis
+      DEVOPS_JWT_SECRET: ${DEVOPS_JWT_SECRET:?set DEVOPS_JWT_SECRET}
+      DEVOPS_INTERNAL_TOKEN: ${DEVOPS_INTERNAL_TOKEN:?set DEVOPS_INTERNAL_TOKEN}
+      DEVOPS_SECRETS_KEY: ${DEVOPS_SECRETS_KEY:?set DEVOPS_SECRETS_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  ai-service:
+    build:
+      context: ./ai/agent-service
+      dockerfile: Dockerfile
+    environment:
+      AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-openai}
+      JAVA_BACKEND_URL: http://backend:8080
+      DEVOPS_INTERNAL_TOKEN: ${DEVOPS_INTERNAL_TOKEN}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  frontend:
+    build:
+      context: ./frontend/angular-app
+      dockerfile: Dockerfile.prod
+    environment:
+      BACKEND_UPSTREAM: http://backend:8080
+    ports:
+      - "${FRONTEND_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+  redis_data:

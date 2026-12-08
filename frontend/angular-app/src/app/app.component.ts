@@ -13,8 +13,11 @@ import {
   LucideHistory,
   LucideLayoutDashboard,
   LucidePlug,
+  LucideRocket,
   LucideSearch,
   LucideSettings,
+  LucideStore,
+  LucideChartColumn,
   LucideTriangleAlert,
   LucideWorkflow,
 } from '@lucide/angular';
@@ -29,13 +32,16 @@ interface NavItem {
   path: string;
   key:
     | 'overview'
+    | 'onboarding'
     | 'copilot'
     | 'infra'
     | 'pipelines'
     | 'incidents'
     | 'integrations'
+    | 'marketplace'
     | 'history'
     | 'observability'
+    | 'analytics'
     | 'automations'
     | 'organization'
     | 'settings';
@@ -60,8 +66,11 @@ interface NavItem {
     LucideHistory,
     LucideLayoutDashboard,
     LucidePlug,
+    LucideRocket,
     LucideSearch,
     LucideSettings,
+    LucideStore,
+    LucideChartColumn,
     LucideTriangleAlert,
     LucideWorkflow,
   ],
@@ -104,13 +113,16 @@ interface NavItem {
             >
               @switch (item.key) {
                 @case ('overview') { <svg lucideLayoutDashboard [size]="17"></svg> }
+                @case ('onboarding') { <svg lucideRocket [size]="17"></svg> }
                 @case ('copilot') { <svg lucideBot [size]="17"></svg> }
                 @case ('infra') { <svg lucideBoxes [size]="17"></svg> }
                 @case ('pipelines') { <svg lucideGitBranch [size]="17"></svg> }
                 @case ('incidents') { <svg lucideTriangleAlert [size]="17"></svg> }
                 @case ('integrations') { <svg lucidePlug [size]="17"></svg> }
+                @case ('marketplace') { <svg lucideStore [size]="17"></svg> }
                 @case ('history') { <svg lucideHistory [size]="17"></svg> }
                 @case ('observability') { <svg lucideActivity [size]="17"></svg> }
+                @case ('analytics') { <svg lucideChartColumn [size]="17"></svg> }
                 @case ('automations') { <svg lucideWorkflow [size]="17"></svg> }
                 @case ('organization') { <svg lucideBuilding2 [size]="17"></svg> }
                 @case ('settings') { <svg lucideSettings [size]="17"></svg> }
@@ -370,14 +382,17 @@ export class AppComponent {
 
   readonly navItems: NavItem[] = [
     { label: 'Overview', path: '/overview', key: 'overview' },
+    { label: 'Onboarding', path: '/onboarding', key: 'onboarding' },
     { label: 'AI Copilot', path: '/ai-copilot', key: 'copilot' },
     { label: 'Infrastructure', path: '/infrastructure', key: 'infra' },
     { label: 'Pipelines', path: '/pipelines', key: 'pipelines' },
     { label: 'Incidents', path: '/incidents', key: 'incidents' },
     { label: 'MCP Integrations', path: '/integrations', key: 'integrations' },
+    { label: 'Marketplace', path: '/marketplace', key: 'marketplace' },
     { label: 'Automations', path: '/automations', key: 'automations' },
     { label: 'Execution History', path: '/history', key: 'history' },
     { label: 'Observability', path: '/observability', key: 'observability' },
+    { label: 'Analytics', path: '/analytics', key: 'analytics' },
     { label: 'Organization', path: '/organization', key: 'organization' },
     { label: 'Settings', path: '/settings', key: 'settings' },
   ];

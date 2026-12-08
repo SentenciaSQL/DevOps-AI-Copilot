@@ -11,6 +11,7 @@ Modern AI-powered DevOps platform.
 - **Phase 5** complete: DevOps intelligence analyzers and human approval workflows.
 - **Phases 6–8** complete: JWT/RBAC security, RCA/deployment intelligence, observability (Prometheus profile).
 - **Phases 9–10** complete: automation workflows + org/billing multi-tenancy with plan limits.
+- **Phases 11–12** complete: prod/K8s scale assets + onboarding/marketplace/templates/analytics/docs.
 
 ## Monorepo
 
@@ -79,6 +80,20 @@ The Angular dev server proxies `/api` to the backend (`proxy.conf.json`).
 - Security / RCA / Observability: `documentation/phase-6-7-8.md`
 
 - Automation / tenancy: `documentation/phase-9-10.md`
+
+- Scale / launch: `documentation/phase-11-12.md`
+- User guide: `documentation/user-guide.md`
+- Integrations: `documentation/integration-guide.md`
+- Deployment: `documentation/deployment-guide.md`
+
+### Production Compose
+
+```bash
+export POSTGRES_PASSWORD=... DEVOPS_JWT_SECRET=... DEVOPS_INTERNAL_TOKEN=... DEVOPS_SECRETS_KEY=...
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+Kubernetes starter manifests: `infrastructure/k8s/`.
 
 
 ## Troubleshooting
