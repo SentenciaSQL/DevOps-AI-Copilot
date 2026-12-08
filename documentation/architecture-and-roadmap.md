@@ -158,3 +158,22 @@ Response:
 
 ### Phase 5
 - Incident investigation intelligence, approvals for risky operations, richer recommendations.
+
+## Phase 2 status (Dashboard and UI)
+
+Implemented in `frontend/angular-app`:
+
+- Polished application shell with collapsible sidebar, project/environment selectors, global search, notifications, and profile chip.
+- Design system: dark default theme, optional light theme, Sora + IBM Plex Sans typography, restrained accent, reusable cards/buttons/fields.
+- Shared components: status badges, page headers, metric cards, ECharts line charts, Monaco-backed log viewer with fallback.
+- Feature screens with realistic simulated data:
+  - Overview dashboard with metrics, charts, deployments, integrations, AI activity, incidents.
+  - AI Copilot conversational UI with tool timeline, recommendations, expandable technical details, and approval controls.
+  - Infrastructure inventory (cluster/nodes/namespaces/pods/deployments/services).
+  - Pipelines list + stage detail + execution logs.
+  - Incidents board with AI investigation summaries.
+  - MCP Integrations management (add/configure/enable/test/discover tools).
+  - Execution History ledger.
+  - Settings (AI provider, theme, notifications, project defaults, security posture).
+- Clear labeling that data is simulated until Phase 3 MCP and Phase 4 AI wiring.
+
