@@ -27,6 +27,7 @@ public class AiExecution {
     @GeneratedValue
     private UUID id;
 
+    private UUID organizationId;
     private UUID projectId;
     private UUID userId;
     private UUID mcpServerId;
@@ -58,10 +59,17 @@ public class AiExecution {
 
     private boolean requiresApproval;
 
+    private Integer promptTokens;
+    private Integer completionTokens;
+    private Double estimatedCostUsd;
+    private String providerMode;
+
     private OffsetDateTime startedAt = OffsetDateTime.now();
     private OffsetDateTime finishedAt;
 
     public UUID getId() { return id; }
+    public UUID getOrganizationId() { return organizationId; }
+    public void setOrganizationId(UUID organizationId) { this.organizationId = organizationId; }
     public UUID getProjectId() { return projectId; }
     public void setProjectId(UUID projectId) { this.projectId = projectId; }
     public UUID getUserId() { return userId; }
@@ -88,6 +96,14 @@ public class AiExecution {
     public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
     public boolean isRequiresApproval() { return requiresApproval; }
     public void setRequiresApproval(boolean requiresApproval) { this.requiresApproval = requiresApproval; }
+    public Integer getPromptTokens() { return promptTokens; }
+    public void setPromptTokens(Integer promptTokens) { this.promptTokens = promptTokens; }
+    public Integer getCompletionTokens() { return completionTokens; }
+    public void setCompletionTokens(Integer completionTokens) { this.completionTokens = completionTokens; }
+    public Double getEstimatedCostUsd() { return estimatedCostUsd; }
+    public void setEstimatedCostUsd(Double estimatedCostUsd) { this.estimatedCostUsd = estimatedCostUsd; }
+    public String getProviderMode() { return providerMode; }
+    public void setProviderMode(String providerMode) { this.providerMode = providerMode; }
     public OffsetDateTime getStartedAt() { return startedAt; }
     public void setStartedAt(OffsetDateTime startedAt) { this.startedAt = startedAt; }
     public OffsetDateTime getFinishedAt() { return finishedAt; }

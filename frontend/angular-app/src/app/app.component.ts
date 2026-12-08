@@ -1,7 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
+  LucideActivity,
   LucideBell,
   LucideBoxes,
   LucideBot,
@@ -15,8 +16,11 @@ import {
   LucideSettings,
   LucideTriangleAlert,
 } from '@lucide/angular';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { WorkspaceStateService } from './core/state/workspace-state.service';
 import { EnvironmentName } from './core/models/platform.models';
+import { AuthService } from './core/services/auth.service';
 
 interface NavItem {
   label: string;
@@ -29,6 +33,7 @@ interface NavItem {
     | 'incidents'
     | 'integrations'
     | 'history'
+    | 'observability'
     | 'settings';
 }
 
@@ -40,6 +45,7 @@ interface NavItem {
     RouterLink,
     RouterLinkActive,
     FormsModule,
+    LucideActivity,
     LucideBell,
     LucideBoxes,
     LucideBot,
@@ -54,6 +60,9 @@ interface NavItem {
     LucideTriangleAlert,
   ],
   template: `
+    @if (isLogin()) {
+      <router-outlet />
+    } @else {
     <div class="shell" [class.shell-collapsed]="workspace.sidebarCollapsed()">
       <aside class="sidebar">
         <div class="brand-row">
@@ -95,6 +104,7 @@ interface NavItem {
                 @case ('incidents') { <svg lucideTriangleAlert [size]="17"></svg> }
                 @case ('integrations') { <svg lucidePlug [size]="17"></svg> }
                 @case ('history') { <svg lucideHistory [size]="17"></svg> }
+                @case ('observability') { <svg lucideActivity [size]="17"></svg> }
                 @case ('settings') { <svg lucideSettings [size]="17"></svg> }
               }
               @if (!workspace.sidebarCollapsed()) {
@@ -106,7 +116,7 @@ interface NavItem {
 
         @if (!workspace.sidebarCollapsed()) {
           <div class="sidebar-footnote muted">
-            Phase 2 UI · mock data until MCP wiring
+            Phases 6–8 · secured operator console
           </div>
         }
       </aside>
@@ -152,13 +162,14 @@ interface NavItem {
             </button>
 
             <div class="profile-chip">
-              <div class="avatar">JS</div>
+              <div class="avatar">{{ initials() }}</div>
               @if (!workspace.sidebarCollapsed()) {
                 <div>
-                  <div class="profile-name">Jordan Smith</div>
-                  <div class="muted profile-role">Platform Engineer</div>
+                  <div class="profile-name">{{ auth.currentUser()?.displayName || 'Operator' }}</div>
+                  <div class="muted profile-role">{{ auth.currentUser()?.role || 'VIEWER' }}</div>
                 </div>
               }
+              <button class="btn" type="button" (click)="auth.logout()">Logout</button>
             </div>
           </div>
         </header>
@@ -172,6 +183,7 @@ interface NavItem {
         <router-outlet />
       </div>
     </div>
+    }
   `,
   styles: [
     `
@@ -334,6 +346,19 @@ interface NavItem {
 })
 export class AppComponent {
   readonly workspace = inject(WorkspaceStateService);
+  readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly isLogin = computed(() => (this.url() || '').startsWith('/login'));
 
   readonly navItems: NavItem[] = [
     { label: 'Overview', path: '/overview', key: 'overview' },
@@ -343,10 +368,20 @@ export class AppComponent {
     { label: 'Incidents', path: '/incidents', key: 'incidents' },
     { label: 'MCP Integrations', path: '/integrations', key: 'integrations' },
     { label: 'Execution History', path: '/history', key: 'history' },
+    { label: 'Observability', path: '/observability', key: 'observability' },
     { label: 'Settings', path: '/settings', key: 'settings' },
   ];
 
   readonly providerLabel = computed(() => this.workspace.preferences().defaultProvider);
+  readonly initials = computed(() => {
+    const name = this.auth.currentUser()?.displayName || 'OP';
+    return name
+      .split(/\s+/)
+      .map((part) => part[0] || '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  });
 
   onEnvironmentChange(value: string) {
     this.workspace.setEnvironment(value as EnvironmentName);

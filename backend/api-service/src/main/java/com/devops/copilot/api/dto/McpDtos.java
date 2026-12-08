@@ -28,6 +28,9 @@ public final class McpDtos {
             String endpointOrCommand,
             boolean enabled,
             boolean allowlisted,
+            boolean readOnlyDefault,
+            boolean hasCredentials,
+            Integer maxExecutionsPerMinute,
             String status,
             String lastError,
             OffsetDateTime lastCheckedAt,
@@ -40,14 +43,20 @@ public final class McpDtos {
             @NotNull McpServer.TransportType transportType,
             @NotBlank String endpointOrCommand,
             Boolean enabled,
-            Boolean allowlisted) {}
+            Boolean allowlisted,
+            Boolean readOnlyDefault,
+            Integer maxExecutionsPerMinute,
+            String credentialsSecret) {}
 
     public record UpdateMcpServerRequest(
             String name,
             McpServer.TransportType transportType,
             String endpointOrCommand,
             Boolean enabled,
-            Boolean allowlisted) {}
+            Boolean allowlisted,
+            Boolean readOnlyDefault,
+            Integer maxExecutionsPerMinute,
+            String credentialsSecret) {}
 
     public record ConnectionTestResponse(
             UUID serverId,

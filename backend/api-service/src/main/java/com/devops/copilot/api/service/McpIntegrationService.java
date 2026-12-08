@@ -32,6 +32,9 @@ public class McpIntegrationService {
     private final McpClientFactory clientFactory;
     private final ProviderToolCatalog providerToolCatalog;
     private final ObjectMapper objectMapper;
+    private final SecretEncryptionService secretEncryptionService;
+    private final AuditService auditService;
+    private final AuthorizationService authorizationService;
 
     public McpIntegrationService(
             McpServerRepository serverRepository,
@@ -39,13 +42,19 @@ public class McpIntegrationService {
             McpExecutionRepository executionRepository,
             McpClientFactory clientFactory,
             ProviderToolCatalog providerToolCatalog,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            SecretEncryptionService secretEncryptionService,
+            AuditService auditService,
+            AuthorizationService authorizationService) {
         this.serverRepository = serverRepository;
         this.toolRepository = toolRepository;
         this.executionRepository = executionRepository;
         this.clientFactory = clientFactory;
         this.providerToolCatalog = providerToolCatalog;
         this.objectMapper = objectMapper;
+        this.secretEncryptionService = secretEncryptionService;
+        this.auditService = auditService;
+        this.authorizationService = authorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -62,6 +71,11 @@ public class McpIntegrationService {
 
     @Transactional
     public McpDtos.McpServerResponse createServer(McpDtos.CreateMcpServerRequest request) {
+        authorizationService.requireRole(
+                com.devops.copilot.domain.model.AppUser.GlobalRole.OWNER,
+                com.devops.copilot.domain.model.AppUser.GlobalRole.ADMIN,
+                com.devops.copilot.domain.model.AppUser.GlobalRole.OPERATOR);
+        validateEndpoint(request.transportType(), request.endpointOrCommand());
         McpServer server = new McpServer();
         server.setName(request.name().trim());
         server.setKind(request.kind());
@@ -69,13 +83,26 @@ public class McpIntegrationService {
         server.setEndpointOrCommand(request.endpointOrCommand().trim());
         server.setEnabled(request.enabled() == null || request.enabled());
         server.setAllowlisted(request.allowlisted() == null || request.allowlisted());
+        server.setReadOnlyDefault(request.readOnlyDefault() == null || request.readOnlyDefault());
+        server.setMaxExecutionsPerMinute(
+                request.maxExecutionsPerMinute() == null ? 30 : request.maxExecutionsPerMinute());
+        if (request.credentialsSecret() != null && !request.credentialsSecret().isBlank()) {
+            server.setCredentialsEncrypted(secretEncryptionService.encrypt(request.credentialsSecret().trim()));
+        }
+        server.setOrganizationId(authorizationService.requireUser().getOrganizationId());
         server.setStatus(McpServer.ConnectionStatus.DISCONNECTED);
         server.setUpdatedAt(OffsetDateTime.now());
-        return toServerResponse(serverRepository.save(server));
+        McpServer saved = serverRepository.save(server);
+        auditService.record("MCP_SERVER_CREATED", "MCP_SERVER", saved.getId().toString(), Map.of("name", saved.getName()));
+        return toServerResponse(saved);
     }
 
     @Transactional
     public McpDtos.McpServerResponse updateServer(UUID id, McpDtos.UpdateMcpServerRequest request) {
+        authorizationService.requireRole(
+                com.devops.copilot.domain.model.AppUser.GlobalRole.OWNER,
+                com.devops.copilot.domain.model.AppUser.GlobalRole.ADMIN,
+                com.devops.copilot.domain.model.AppUser.GlobalRole.OPERATOR);
         McpServer server = requireServer(id);
         if (request.name() != null && !request.name().isBlank()) {
             server.setName(request.name().trim());
@@ -84,6 +111,9 @@ public class McpIntegrationService {
             server.setTransportType(request.transportType());
         }
         if (request.endpointOrCommand() != null && !request.endpointOrCommand().isBlank()) {
+            validateEndpoint(
+                    request.transportType() == null ? server.getTransportType() : request.transportType(),
+                    request.endpointOrCommand());
             server.setEndpointOrCommand(request.endpointOrCommand().trim());
         }
         if (request.enabled() != null) {
@@ -92,8 +122,19 @@ public class McpIntegrationService {
         if (request.allowlisted() != null) {
             server.setAllowlisted(request.allowlisted());
         }
+        if (request.readOnlyDefault() != null) {
+            server.setReadOnlyDefault(request.readOnlyDefault());
+        }
+        if (request.maxExecutionsPerMinute() != null) {
+            server.setMaxExecutionsPerMinute(request.maxExecutionsPerMinute());
+        }
+        if (request.credentialsSecret() != null && !request.credentialsSecret().isBlank()) {
+            server.setCredentialsEncrypted(secretEncryptionService.encrypt(request.credentialsSecret().trim()));
+        }
         server.setUpdatedAt(OffsetDateTime.now());
-        return toServerResponse(serverRepository.save(server));
+        McpServer saved = serverRepository.save(server);
+        auditService.record("MCP_SERVER_UPDATED", "MCP_SERVER", saved.getId().toString(), Map.of());
+        return toServerResponse(saved);
     }
 
     @Transactional
@@ -171,8 +212,10 @@ public class McpIntegrationService {
 
     @Transactional
     public McpDtos.ExecuteToolResponse executeTool(UUID serverId, String toolName, McpDtos.ExecuteToolRequest request) {
+        authorizationService.requireUser();
         McpServer server = requireServer(serverId);
         ensureAllowlistedAndEnabled(server);
+        validateToolName(toolName);
 
         McpTool tool = toolRepository
                 .findByMcpServerIdAndToolName(serverId, toolName)
@@ -190,12 +233,14 @@ public class McpIntegrationService {
                     null,
                     "Mutating MCP tool requires explicit approval",
                     0);
+            auditService.record("MCP_TOOL_DENIED", "MCP_TOOL", toolName, Map.of("serverId", serverId.toString()));
             return toExecuteResponse(denied);
         }
 
         Map<String, Object> arguments = request == null || request.arguments() == null
                 ? Map.of()
                 : request.arguments();
+        validateArguments(arguments);
 
         McpClient client = clientFactory.getClient(server.getTransportType());
         McpToolCallResult result = client.callTool(server.getEndpointOrCommand(), toolName, arguments);
@@ -216,6 +261,11 @@ public class McpIntegrationService {
             server.setLastError(result.errorMessage());
         }
         serverRepository.save(server);
+        auditService.record(
+                "MCP_TOOL_EXECUTED",
+                "MCP_EXECUTION",
+                execution.getId().toString(),
+                Map.of("tool", toolName, "status", status.name(), "readOnly", tool.isReadOnly()));
 
         return toExecuteResponse(execution);
     }
@@ -248,6 +298,50 @@ public class McpIntegrationService {
         }
         if (!server.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "MCP server is disabled");
+        }
+    }
+
+    private void validateEndpoint(McpServer.TransportType transportType, String endpointOrCommand) {
+        if (endpointOrCommand == null || endpointOrCommand.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "endpointOrCommand is required");
+        }
+        String value = endpointOrCommand.trim().toLowerCase();
+        if (transportType == McpServer.TransportType.STDIO) {
+            if (value.contains("&&") || value.contains(";") || value.contains("`") || value.contains("|")
+                    || value.contains("$(") || value.contains(" rm ") || value.contains("curl ")
+                    || value.contains("wget ")) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "STDIO MCP command rejected: shell metacharacters / dangerous tokens are not allowed");
+            }
+        }
+    }
+
+    private void validateToolName(String toolName) {
+        if (toolName == null || !toolName.matches("[A-Za-z0-9_./:-]{1,128}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid tool name");
+        }
+        String lower = toolName.toLowerCase();
+        if (lower.contains("shell") || lower.contains("exec") || lower.contains("bash") || lower.contains("cmd")) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Arbitrary shell/exec MCP tools are blocked by policy");
+        }
+    }
+
+    private void validateArguments(Map<String, Object> arguments) {
+        if (arguments == null) {
+            return;
+        }
+        for (Map.Entry<String, Object> entry : arguments.entrySet()) {
+            String key = String.valueOf(entry.getKey()).toLowerCase();
+            String value = String.valueOf(entry.getValue()).toLowerCase();
+            if (key.contains("command") || key.contains("script") || key.contains("shell")) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Argument '" + entry.getKey() + "' is blocked by execution policy");
+            }
+            if (value.contains("rm -rf") || value.contains("/etc/passwd") || value.contains("`")) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Argument value rejected by execution policy");
+            }
         }
     }
 
@@ -330,6 +424,9 @@ public class McpIntegrationService {
                 server.getEndpointOrCommand(),
                 server.isEnabled(),
                 server.isAllowlisted(),
+                server.isReadOnlyDefault(),
+                server.getCredentialsEncrypted() != null && !server.getCredentialsEncrypted().isBlank(),
+                server.getMaxExecutionsPerMinute(),
                 server.getStatus().name().toLowerCase(),
                 server.getLastError(),
                 server.getLastCheckedAt(),

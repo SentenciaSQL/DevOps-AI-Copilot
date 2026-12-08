@@ -1,0 +1,10 @@
+package com.devops.copilot.domain.repository;
+
+import com.devops.copilot.domain.model.Organization;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
+    Optional<Organization> findBySlug(String slug);
+}

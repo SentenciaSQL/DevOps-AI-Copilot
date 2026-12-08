@@ -213,3 +213,10 @@ Implemented:
 - Human approval workflow APIs (approve/reject/execute).
 - Incident investigation creates pending approvals for risky actions.
 - Angular wiring on Pipelines, Incidents, Infrastructure, and Execution History.
+
+
+## Phases 6–8 status
+
+- Phase 6: JWT auth, RBAC roles, org/project membership, MCP secret encryption, audit logs, execution policies.
+- Phase 7: RCA investigations (confirmed vs hypothesis), deployment risk analysis, token/cost tracking.
+- Phase 8: Actuator/Prometheus metrics, observability dashboard API/UI, optional Prometheus/Grafana Compose profile.

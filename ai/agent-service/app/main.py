@@ -8,6 +8,7 @@ from app.config import config
 from app.models.schemas import AiExecuteRequest, AiExecuteResponse
 from app.services.mcp_client import invoke_tools, list_mcp_servers
 from app.services.providers import ProviderRouter
+from app.workflows.rca_workflow import run_rca
 from app.workflows.simple_devops_workflow import build_workflow
 
 app = FastAPI(title=config.app_name)
@@ -121,6 +122,10 @@ def execute_ai_stream(request: AiExecuteRequest):
         if any(str(call.get("status", "")).upper() == "SIMULATED" for call in tool_calls):
             findings.append("One or more tool calls were simulated because no mcpServerId was provided.")
 
+        prompt_tokens = max(1, len(request.userPrompt) // 4)
+        completion_tokens = max(1, len(analysis.summary) // 4)
+        estimated_cost = round((prompt_tokens + completion_tokens) * 0.0000005, 6)
+
         final_payload = {
             "requestId": request.requestId,
             "status": "COMPLETED",
@@ -130,10 +135,30 @@ def execute_ai_stream(request: AiExecuteRequest):
             "toolCalls": tool_calls,
             "requiresApproval": requires_approval,
             "providerMode": analysis.mode,
+            "promptTokens": prompt_tokens,
+            "completionTokens": completion_tokens,
+            "estimatedCostUsd": estimated_cost,
         }
         yield _sse("completed", final_payload)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@app.post("/v1/ai/rca")
+def execute_rca(payload: dict):
+    """RCA enrichment endpoint used by the Java backend.
+
+    Output is hypothesis-oriented. Java decides confirmed findings from evidence.
+    """
+
+    return run_rca(
+        incident_summary=str(payload.get("incidentSummary") or ""),
+        affected_service=payload.get("affectedService"),
+        logs_evidence=payload.get("logsEvidence"),
+        deployment_evidence=payload.get("deploymentEvidence"),
+        metrics_evidence=payload.get("metricsEvidence"),
+        provider=str(payload.get("provider") or config.default_provider),
+    )
 
 
 def _sse(event_type: str, payload: dict) -> str:
